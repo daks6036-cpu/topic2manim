@@ -86,9 +86,15 @@
                             <div class="form-group">
                                 <label for="llm-select" class="form-label">LLM Provider</label>
                                 <select id="llm-select" class="form-select">
-                                    <option value="auto">Auto (Claude → OpenAI)</option>
-                                    <option value="claude">Claude</option>
-                                    <option value="openai">OpenAI</option>
+                                    <option value="auto">Auto (first configured key)</option>
+                                    <option value="claude">Claude (Anthropic)</option>
+                                    <option value="openai">OpenAI (ChatGPT)</option>
+                                    <option value="gemini">Google Gemini</option>
+                                    <option value="groq">Groq (Llama)</option>
+                                    <option value="openrouter">OpenRouter</option>
+                                    <option value="deepseek">DeepSeek</option>
+                                    <option value="mistral">Mistral AI</option>
+                                    <option value="xai">xAI (Grok)</option>
                                 </select>
                             </div>
 
@@ -304,37 +310,17 @@
                 <button type="button" id="settings-close" class="modal-close" title="Close">&times;</button>
             </div>
             <p class="modal-subtitle">
-                Add at least one LLM API key to enable video generation. Keys are stored in the
+                Add at least one LLM API key to enable video generation — Claude, OpenAI,
+                Gemini, Groq, OpenRouter, DeepSeek, Mistral or xAI. Keys are stored in the
                 server's <code>.env</code> file and are never sent back to the browser.
+                Leave a key field empty to keep the current value. An OpenAI key also
+                enables TTS narration.
             </p>
             <div class="modal-body">
-                <div class="settings-field">
-                    <label for="cfg-claude-key">
-                        Claude API Key
-                        <span id="badge-claude" class="config-badge"></span>
-                    </label>
-                    <input type="password" id="cfg-claude-key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" />
-                </div>
-                <div class="settings-field">
-                    <label for="cfg-openai-key">
-                        OpenAI API Key <span class="hint">(also enables TTS narration)</span>
-                        <span id="badge-openai" class="config-badge"></span>
-                    </label>
-                    <input type="password" id="cfg-openai-key" placeholder="sk-..." autocomplete="off" spellcheck="false" />
-                </div>
+                <div id="providers-list"></div>
                 <div class="settings-row">
                     <div class="settings-field">
-                        <label for="cfg-claude-model">Claude Model</label>
-                        <input type="text" id="cfg-claude-model" placeholder="claude-sonnet-4-5" autocomplete="off" spellcheck="false" />
-                    </div>
-                    <div class="settings-field">
-                        <label for="cfg-openai-model">OpenAI Model</label>
-                        <input type="text" id="cfg-openai-model" placeholder="gpt-5-nano" autocomplete="off" spellcheck="false" />
-                    </div>
-                </div>
-                <div class="settings-row">
-                    <div class="settings-field">
-                        <label for="cfg-tts-model">TTS Model</label>
+                        <label for="cfg-tts-model">TTS Model <span class="hint">(OpenAI)</span></label>
                         <input type="text" id="cfg-tts-model" placeholder="tts-1" autocomplete="off" spellcheck="false" />
                     </div>
                     <div class="settings-field">

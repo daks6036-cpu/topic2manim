@@ -63,7 +63,12 @@ videoForm.addEventListener('submit', async (e) => {
         });
 
         if (!response.ok) {
-            throw new Error('Failed to start video generation');
+            let msg = 'Failed to start video generation';
+            try {
+                const err = await response.json();
+                if (err.error) msg = err.error;
+            } catch (e) { /* keep default message */ }
+            throw new Error(msg);
         }
 
         const data = await response.json();
@@ -231,13 +236,34 @@ const settingsModal = document.getElementById('settings-modal');
 const settingsClose = document.getElementById('settings-close');
 const settingsSave = document.getElementById('settings-save');
 const settingsStatus = document.getElementById('settings-status');
-const badgeClaude = document.getElementById('badge-claude');
-const badgeOpenai = document.getElementById('badge-openai');
+const providersList = document.getElementById('providers-list');
 
 function setBadge(el, configured) {
     el.textContent = configured ? '✓ configured' : 'not set';
     el.classList.toggle('ok', configured);
     el.classList.toggle('missing', !configured);
+}
+
+function renderProviderRow(pid, meta) {
+    const row = document.createElement('div');
+    row.className = 'provider-row';
+    row.innerHTML = `
+        <div class="provider-head">
+            <span class="provider-name">${meta.label}</span>
+            <span class="config-badge ${meta.configured ? 'ok' : 'missing'}">
+                ${meta.configured ? '✓ configured' : 'not set'}
+            </span>
+        </div>
+        <div class="provider-inputs">
+            <input type="password" class="provider-key" data-env="${meta.key_env}"
+                placeholder="${meta.configured ? '•••••••• (leave empty to keep)' : 'paste API key'}"
+                autocomplete="off" spellcheck="false" />
+            <input type="text" class="provider-model" data-env="${meta.model_env}"
+                value="${meta.model || ''}" placeholder="default: ${meta.default_model}"
+                autocomplete="off" spellcheck="false" title="Model override (empty = default)" />
+        </div>
+    `;
+    return row;
 }
 
 async function openSettings() {
@@ -246,12 +272,11 @@ async function openSettings() {
     try {
         const response = await fetch(`${API_BASE_URL}/api/config`);
         const cfg = await response.json();
-        badgeClaude.dataset.value = cfg.claude_configured ? 'set' : '';
-        badgeOpenai.dataset.value = cfg.openai_configured ? 'set' : '';
-        setBadge(badgeClaude, cfg.claude_configured);
-        setBadge(badgeOpenai, cfg.openai_configured);
-        document.getElementById('cfg-claude-model').value = cfg.claude_model || '';
-        document.getElementById('cfg-openai-model').value = cfg.openai_model || '';
+        providersList.innerHTML = '';
+        (cfg.auto_priority || Object.keys(cfg.providers)).forEach(pid => {
+            const meta = cfg.providers[pid];
+            if (meta) providersList.appendChild(renderProviderRow(pid, meta));
+        });
         document.getElementById('cfg-tts-model').value = cfg.tts_model || '';
         document.getElementById('cfg-voice').value = cfg.voice || 'alloy';
     } catch (error) {
@@ -276,15 +301,16 @@ settingsSave.addEventListener('click', async () => {
     settingsStatus.style.color = '';
     try {
         const payload = {
-            CLAUDE_MODEL: document.getElementById('cfg-claude-model').value.trim(),
-            OPENAI_MODEL: document.getElementById('cfg-openai-model').value.trim(),
             TTS_MODEL: document.getElementById('cfg-tts-model').value.trim(),
             VOICE: document.getElementById('cfg-voice').value
         };
-        const claudeKey = document.getElementById('cfg-claude-key').value.trim();
-        const openaiKey = document.getElementById('cfg-openai-key').value.trim();
-        if (claudeKey) payload.CLAUDE_API_KEY = claudeKey;
-        if (openaiKey) payload.OPENAI_API_KEY = openaiKey;
+        providersList.querySelectorAll('.provider-row').forEach(row => {
+            const keyInput = row.querySelector('.provider-key');
+            const modelInput = row.querySelector('.provider-model');
+            const keyValue = keyInput.value.trim();
+            if (keyValue) payload[keyInput.dataset.env] = keyValue;
+            payload[modelInput.dataset.env] = modelInput.value.trim();
+        });
 
         const response = await fetch(`${API_BASE_URL}/api/config`, {
             method: 'POST',
@@ -294,11 +320,11 @@ settingsSave.addEventListener('click', async () => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Failed to save');
 
-        setBadge(badgeClaude, data.claude_configured);
-        setBadge(badgeOpenai, data.openai_configured);
-        // Clear password fields for security
-        document.getElementById('cfg-claude-key').value = '';
-        document.getElementById('cfg-openai-key').value = '';
+        // Refresh badges with server-confirmed state
+        providersList.innerHTML = '';
+        Object.keys(data.providers || {}).forEach(pid => {
+            providersList.appendChild(renderProviderRow(pid, data.providers[pid]));
+        });
         settingsStatus.textContent = '✓ Saved — video generation is ready';
         settingsStatus.style.color = 'var(--success)';
     } catch (error) {

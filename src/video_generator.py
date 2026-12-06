@@ -6,62 +6,16 @@ from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
 import openai
-import anthropic
 from animations import generate_script_json
 from manim_generator import generate_manim_code, fix_manim_code
 from concat_video import compile_video, concatenate_videos, sanitize_filename, merge_video_and_audio
 from tts_generator import generate_complete_audio
+from llm_providers import setup_llm_client
 
 load_dotenv()
 
 # Global job storage (in production, use Redis or a database)
 jobs = {}
-
-def setup_llm_client(provider_preference='auto'):
-    """Sets up the LLM client based on preference and available API keys"""
-    
-    openai_api_key = os.getenv('OPENAI_API_KEY')
-    claude_api_key = os.getenv('CLAUDE_API_KEY')
-    openai_model = os.getenv("OPENAI_MODEL", "gpt-5-nano")
-    claude_model = os.getenv("CLAUDE_MODEL", "claude-3-5-sonnet-20241022")
-    
-    # If specific provider requested
-    if provider_preference == 'claude' and claude_api_key:
-        client = anthropic.Anthropic(api_key=claude_api_key)
-        return {
-            'client': client,
-            'provider': 'claude',
-            'model': claude_model
-        }
-    
-    if provider_preference == 'openai' and openai_api_key:
-        client = openai.OpenAI(api_key=openai_api_key)
-        return {
-            'client': client,
-            'provider': 'openai',
-            'model': openai_model
-        }
-    
-    # Auto mode: Priority 1 Claude, Priority 2 OpenAI
-    if claude_api_key:
-        client = anthropic.Anthropic(api_key=claude_api_key)
-        return {
-            'client': client,
-            'provider': 'claude',
-            'model': claude_model
-        }
-    
-    if openai_api_key:
-        client = openai.OpenAI(api_key=openai_api_key)
-        return {
-            'client': client,
-            'provider': 'openai',
-            'model': openai_model
-        }
-    
-    raise ValueError(
-        "No API key found! Please configure either CLAUDE_API_KEY or OPENAI_API_KEY in your .env file"
-    )
 
 
 def update_job_status(job_id, status=None, progress=None, current_step=None, message=None, error=None, video_url=None):

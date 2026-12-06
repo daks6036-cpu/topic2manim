@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from video_generator import start_video_generation, get_job_status
+from llm_providers import get_config_state, setup_llm_client
 
 # Get absolute path to frontend directory
 FRONTEND_DIR = Path(__file__).parent / 'frontend'
@@ -29,7 +30,7 @@ def index():
     return send_from_directory(FRONTEND_DIR, 'index.html')
 
 
-ENV_KEYS = ['CLAUDE_API_KEY', 'OPENAI_API_KEY', 'CLAUDE_MODEL', 'OPENAI_MODEL', 'TTS_MODEL', 'VOICE']
+ENV_KEYS = ['TTS_MODEL', 'VOICE']
 
 
 def _read_env_file(env_path):
@@ -68,38 +69,45 @@ def _write_env_file(env_path, lines, values):
 @app.route('/api/config', methods=['GET'])
 def get_config():
     """Report which providers/models are configured (never returns secrets)"""
-    return jsonify({
-        'claude_configured': bool(os.getenv('CLAUDE_API_KEY')),
-        'openai_configured': bool(os.getenv('OPENAI_API_KEY')),
-        'tts_available': bool(os.getenv('OPENAI_API_KEY')),
-        'claude_model': os.getenv('CLAUDE_MODEL') or 'claude-sonnet-4-5',
-        'openai_model': os.getenv('OPENAI_MODEL') or 'gpt-5-nano',
-        'tts_model': os.getenv('TTS_MODEL') or 'tts-1',
-        'voice': os.getenv('VOICE') or 'alloy',
-    })
+    return jsonify(get_config_state())
 
 
 @app.route('/api/config', methods=['POST'])
 def set_config():
-    """Update API keys / models: persisted to .env and applied to this process"""
+    """Update API keys / models: persisted to .env and applied to this process.
+
+    Semantics:
+      *_API_KEY fields: empty/missing value -> keep existing key (never cleared
+      accidentally); a non-empty value sets/updates the key.
+      *_MODEL, TTS_MODEL, VOICE: value -> set; empty value -> clear override
+      (provider falls back to its default model).
+    """
     try:
+        from llm_providers import KEY_ENVS, MODEL_ENVS
         data = request.get_json() or {}
         env_path = PROJECT_ROOT / '.env'
         lines, values = _read_env_file(env_path)
 
         updated, cleared = [], []
-        for key in ENV_KEYS:
-            if key not in data:
-                continue
-            value = str(data.get(key) or '').strip()
-            if value:
-                values[key] = value
-                os.environ[key] = value
-                updated.append(key)
-            else:
-                values.pop(key, None)
-                os.environ.pop(key, None)
-                cleared.append(key)
+        for key, raw in data.items():
+            key = str(key).strip()
+            value = str(raw or '').strip()
+            if key in KEY_ENVS:
+                # API keys: only set when a non-empty value is provided
+                if value:
+                    values[key] = value
+                    os.environ[key] = value
+                    updated.append(key)
+            elif key in MODEL_ENVS or key in ENV_KEYS:
+                if value:
+                    values[key] = value
+                    os.environ[key] = value
+                    updated.append(key)
+                else:
+                    values.pop(key, None)
+                    os.environ.pop(key, None)
+                    cleared.append(key)
+            # unknown keys are ignored
 
         _write_env_file(env_path, lines, values)
 
@@ -107,8 +115,8 @@ def set_config():
             'status': 'ok',
             'updated': updated,
             'cleared': cleared,
-            'claude_configured': bool(os.getenv('CLAUDE_API_KEY')),
-            'openai_configured': bool(os.getenv('OPENAI_API_KEY')),
+            **{k: v for k, v in get_config_state().items()
+               if k in ('providers', 'tts_available')},
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -127,6 +135,10 @@ def generate_video():
         llm_provider = data.get('llm_provider', 'auto')
         enable_tts = data.get('enable_tts', True)
         
+        # Fail fast if the requested provider has no API key configured
+        # (the background thread would otherwise queue a doomed job)
+        setup_llm_client(llm_provider)
+        
         # Start video generation
         job_id = start_video_generation(topic, enable_tts, llm_provider)
         
@@ -136,6 +148,9 @@ def generate_video():
             'message': 'Video generation started'
         }), 202
         
+    except ValueError as e:
+        # e.g. no API key configured for the requested provider
+        return jsonify({'error': str(e)}), 400
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 

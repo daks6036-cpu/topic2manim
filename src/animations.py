@@ -3,6 +3,7 @@ import re
 import os
 import time
 from dotenv import load_dotenv
+from llm_providers import call_llm
 
 # Load environment variables
 load_dotenv()
@@ -55,50 +56,13 @@ IMPORTANT: Respond ONLY with the JSON array, without any additional text before 
         try:
             print(f"Generating script for: {topic_name}... (Attempt {attempt + 1}/{max_retries})")
             
-            if provider == 'openai':
-                # OpenAI API call
-                # Note: For reasoning models (o1, gpt-5-nano), we need extra tokens
-                # because they use tokens for internal reasoning before producing output
-                response = client.chat.completions.create(
-                    model=model,
-                    messages=[
-                        {"role": "system", "content": "You are an expert in creating educational video scripts. You always respond in valid JSON format without additional text. IMPORTANT: Match the language of the topic exactly - if the topic is in Spanish, write in Spanish; if in English, write in English."},
-                        {"role": "user", "content": prompt}
-                    ],
-                    max_completion_tokens=16000  # Increased for reasoning models
-                )
-                
-                # Debug: Print full response structure
-                print(f"[DEBUG] Full response object: {response}")
-                print(f"[DEBUG] Response choices: {response.choices}")
-                
-                if not response.choices:
-                    print(f"[ERROR] No choices in response")
-                    raise Exception("No choices in OpenAI response")
-                
-                content = response.choices[0].message.content
-                if content is None:
-                    print(f"[ERROR] message.content is None")
-                    print(f"[DEBUG] Full message: {response.choices[0].message}")
-                    print(f"[DEBUG] Finish reason: {response.choices[0].finish_reason}")
-                    raise Exception(f"OpenAI returned None content. Finish reason: {response.choices[0].finish_reason}")
-                
-                response_text = content.strip()
-                
-            elif provider == 'claude':
-                # Claude API call
-                response = client.messages.create(
-                    model=model,
-                    max_tokens=4000,
-                    system="You are an expert in creating educational video scripts. You always respond in valid JSON format without additional text. IMPORTANT: Match the language of the topic exactly - if the topic is in Spanish, write in Spanish; if in English, write in English.",
-                    messages=[
-                        {"role": "user", "content": prompt}
-                    ]
-                )
-                response_text = response.content[0].text.strip()
-            
-            else:
-                raise ValueError(f"Unknown provider: {provider}")
+            response_text = call_llm(
+                client,
+                provider,
+                model,
+                system_prompt="You are an expert in creating educational video scripts. You always respond in valid JSON format without additional text. IMPORTANT: Match the language of the topic exactly - if the topic is in Spanish, write in Spanish; if in English, write in English.",
+                user_prompt=prompt
+            )
             
             # Debug: Print the raw response
             print(f"[DEBUG] Raw API response length: {len(response_text)} characters")

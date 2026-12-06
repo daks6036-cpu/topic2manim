@@ -86,7 +86,7 @@ Automatic educational video generator using AI and Manim. Converts any topic int
 
 ## Features
 
-- **Multi-LLM Support** with automatic fallback (OpenAI GPT, Claude)
+- **Multi-LLM Support** with automatic fallback: Claude (Anthropic), OpenAI, Google Gemini, Groq, OpenRouter, DeepSeek, Mistral and xAI (Grok)
 - **Automatic script generation** using advanced language models
 - **Educational animations** with Manim Community Edition
 - **Multi-language support** (automatically detects topic language)
@@ -109,8 +109,10 @@ graph TB
         B[setup_llm_client]
         B1[Claude API]
         B2[OpenAI API]
+        B3[Gemini / Groq / OpenRouter / DeepSeek / Mistral / xAI]
         B -->|Priority 1| B1
-        B -->|Fallback| B2
+        B -->|Priority 2| B2
+        B -->|Priority 3+| B3
     end
     
     subgraph "Agent 1: Script Generation"
@@ -214,12 +216,27 @@ docker compose up
 
 ### Configure API Keys
 
-Add at least one key (`CLAUDE_API_KEY` or `OPENAI_API_KEY`) either:
+Add at least one LLM key — any of `CLAUDE_API_KEY`, `OPENAI_API_KEY`,
+`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`,
+`MISTRAL_API_KEY` or `XAI_API_KEY` — either:
 
 - by editing the `.env` file directly, or
 - from the web UI — click **API Keys** in the header and save them there
-  (persisted to `.env` and applied without a restart). OpenAI's key also
-  enables TTS narration.
+  (persisted to `.env` and applied without a restart).
+
+Each provider also accepts an optional `<PROVIDER>_MODEL` override; when
+unset, a sensible default is used (see `.env.example`). In **Auto** mode the
+first configured key in this priority order is used:
+
+`Claude → OpenAI → Gemini → Groq → OpenRouter → DeepSeek → Mistral → xAI`
+
+Groq, OpenRouter, DeepSeek, Mistral and xAI are OpenAI-compatible endpoints,
+so they all run through the same client with a per-provider `base_url`.
+Google Gemini runs through its REST API (`generativelanguage.googleapis.com`).
+
+> **TTS narration** uses OpenAI's speech API, so it requires an
+> `OPENAI_API_KEY` regardless of the LLM provider chosen. Without it, videos
+> are generated silently (all other providers work normally).
 
 ### Sandbox / Preview Deployment Notes
 

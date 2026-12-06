@@ -3,6 +3,7 @@ import re
 import os
 import time
 from dotenv import load_dotenv
+from llm_providers import call_llm
 
 # Load environment variables
 load_dotenv()
@@ -202,40 +203,13 @@ IMPORTANT:
         try:
             print(f"[Scene {index}] Generating Manim code... (Attempt {attempt + 1}/{max_retries})")
             
-            if provider == 'openai':
-                # OpenAI API call
-                # Note: For reasoning models, we need extra tokens for reasoning + output
-                response = client.chat.completions.create(
-                    model=model,
-                    messages=[
-                        {"role": "system", "content": "You are an expert in Manim Community Edition (v0.19.1). You generate simple, functional Python code without errors. NEVER use self.camera.frame in Scene. Always respond in valid JSON format."},
-                        {"role": "user", "content": prompt}
-                    ],
-                    max_completion_tokens=16000
-                )
-                
-                content = response.choices[0].message.content
-                if content is None:
-                    print(f"[ERROR] OpenAI returned None content for scene {index}")
-                    print(f"[DEBUG] Finish reason: {response.choices[0].finish_reason}")
-                    raise Exception(f"OpenAI returned None content. Finish reason: {response.choices[0].finish_reason}")
-                
-                response_text = content.strip()
-                
-            elif provider == 'claude':
-                # Claude API call
-                response = client.messages.create(
-                    model=model,
-                    max_tokens=4000,
-                    system="You are an expert in Manim Community Edition (v0.19.1). You generate simple, functional Python code without errors. NEVER use self.camera.frame in Scene. Always respond in valid JSON format.",
-                    messages=[
-                        {"role": "user", "content": prompt}
-                    ]
-                )
-                response_text = response.content[0].text.strip()
-            
-            else:
-                raise ValueError(f"Unknown provider: {provider}")
+            response_text = call_llm(
+                client,
+                provider,
+                model,
+                system_prompt="You are an expert in Manim Community Edition (v0.19.1). You generate simple, functional Python code without errors. NEVER use self.camera.frame in Scene. Always respond in valid JSON format.",
+                user_prompt=prompt
+            )
             
             # Check for empty response
             if len(response_text) == 0:
@@ -344,36 +318,13 @@ RESPONSE FORMAT (JSON):
 Respond ONLY with valid JSON."""
 
         try:
-            if provider == 'openai':
-                response = client.chat.completions.create(
-                    model=model,
-                    messages=[
-                        {"role": "system", "content": "You are an expert debugger for Manim Community Edition (v0.19.1). You fix Python code errors. Always respond in valid JSON format."},
-                        {"role": "user", "content": fix_prompt}
-                    ],
-                    max_completion_tokens=16000
-                )
-                
-                content = response.choices[0].message.content
-                if content is None:
-                    print(f"[REPL] Empty response from LLM")
-                    continue
-                    
-                response_text = content.strip()
-                
-            elif provider == 'claude':
-                response = client.messages.create(
-                    model=model,
-                    max_tokens=4000,
-                    system="You are an expert debugger for Manim Community Edition (v0.19.1). You fix Python code errors. Always respond in valid JSON format.",
-                    messages=[
-                        {"role": "user", "content": fix_prompt}
-                    ]
-                )
-                response_text = response.content[0].text.strip()
-            
-            else:
-                raise ValueError(f"Unknown provider: {provider}")
+            response_text = call_llm(
+                client,
+                provider,
+                model,
+                system_prompt="You are an expert debugger for Manim Community Edition (v0.19.1). You fix Python code errors. Always respond in valid JSON format.",
+                user_prompt=fix_prompt
+            )
             
             if len(response_text) == 0:
                 print(f"[REPL] Empty response from LLM")
