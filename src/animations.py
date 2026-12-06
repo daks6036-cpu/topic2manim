@@ -20,6 +20,7 @@ INSTRUCTIONS:
 - Avoid using commercial logos (like ChatGPT, OpenAI, etc.)
 - I DON'T want Python Manim code, just the description of what you want to visualize
 - Animations should be specific and detailed so they can be implemented in Manim
+- When a scene involves math formulas, describe them using unicode text symbols (e.g. "x² + y² = z²", "√2", "∑", "π") because LaTeX rendering is not available in this environment
 
 LANGUAGE REQUIREMENT:
 - The script and animations MUST be in the SAME LANGUAGE as the topic

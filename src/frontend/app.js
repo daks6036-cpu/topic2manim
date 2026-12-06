@@ -225,6 +225,90 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     });
 });
 
+// ==================== API Settings ====================
+const settingsBtn = document.getElementById('settings-btn');
+const settingsModal = document.getElementById('settings-modal');
+const settingsClose = document.getElementById('settings-close');
+const settingsSave = document.getElementById('settings-save');
+const settingsStatus = document.getElementById('settings-status');
+const badgeClaude = document.getElementById('badge-claude');
+const badgeOpenai = document.getElementById('badge-openai');
+
+function setBadge(el, configured) {
+    el.textContent = configured ? '✓ configured' : 'not set';
+    el.classList.toggle('ok', configured);
+    el.classList.toggle('missing', !configured);
+}
+
+async function openSettings() {
+    settingsModal.classList.remove('hidden');
+    settingsStatus.textContent = '';
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/config`);
+        const cfg = await response.json();
+        badgeClaude.dataset.value = cfg.claude_configured ? 'set' : '';
+        badgeOpenai.dataset.value = cfg.openai_configured ? 'set' : '';
+        setBadge(badgeClaude, cfg.claude_configured);
+        setBadge(badgeOpenai, cfg.openai_configured);
+        document.getElementById('cfg-claude-model').value = cfg.claude_model || '';
+        document.getElementById('cfg-openai-model').value = cfg.openai_model || '';
+        document.getElementById('cfg-tts-model').value = cfg.tts_model || '';
+        document.getElementById('cfg-voice').value = cfg.voice || 'alloy';
+    } catch (error) {
+        settingsStatus.textContent = 'Failed to load settings';
+        settingsStatus.style.color = 'var(--error)';
+    }
+}
+
+function closeSettings() {
+    settingsModal.classList.add('hidden');
+}
+
+settingsBtn.addEventListener('click', openSettings);
+settingsClose.addEventListener('click', closeSettings);
+settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) closeSettings();
+});
+
+settingsSave.addEventListener('click', async () => {
+    settingsSave.disabled = true;
+    settingsStatus.textContent = 'Saving...';
+    settingsStatus.style.color = '';
+    try {
+        const payload = {
+            CLAUDE_MODEL: document.getElementById('cfg-claude-model').value.trim(),
+            OPENAI_MODEL: document.getElementById('cfg-openai-model').value.trim(),
+            TTS_MODEL: document.getElementById('cfg-tts-model').value.trim(),
+            VOICE: document.getElementById('cfg-voice').value
+        };
+        const claudeKey = document.getElementById('cfg-claude-key').value.trim();
+        const openaiKey = document.getElementById('cfg-openai-key').value.trim();
+        if (claudeKey) payload.CLAUDE_API_KEY = claudeKey;
+        if (openaiKey) payload.OPENAI_API_KEY = openaiKey;
+
+        const response = await fetch(`${API_BASE_URL}/api/config`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Failed to save');
+
+        setBadge(badgeClaude, data.claude_configured);
+        setBadge(badgeOpenai, data.openai_configured);
+        // Clear password fields for security
+        document.getElementById('cfg-claude-key').value = '';
+        document.getElementById('cfg-openai-key').value = '';
+        settingsStatus.textContent = '✓ Saved — video generation is ready';
+        settingsStatus.style.color = 'var(--success)';
+    } catch (error) {
+        settingsStatus.textContent = `✗ ${error.message}`;
+        settingsStatus.style.color = 'var(--error)';
+    } finally {
+        settingsSave.disabled = false;
+    }
+});
+
 // Add spinning animation for loading state
 const style = document.createElement('style');
 style.textContent = `

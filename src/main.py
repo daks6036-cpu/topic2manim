@@ -29,6 +29,91 @@ def index():
     return send_from_directory(FRONTEND_DIR, 'index.html')
 
 
+ENV_KEYS = ['CLAUDE_API_KEY', 'OPENAI_API_KEY', 'CLAUDE_MODEL', 'OPENAI_MODEL', 'TTS_MODEL', 'VOICE']
+
+
+def _read_env_file(env_path):
+    """Read KEY=VALUE pairs from a .env file, preserving comment lines"""
+    lines = []
+    if env_path.exists():
+        lines = env_path.read_text(encoding='utf-8').splitlines()
+    values = {}
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith('#') and '=' in stripped:
+            key, _, value = stripped.partition('=')
+            values[key.strip()] = value.strip()
+    return lines, values
+
+
+def _write_env_file(env_path, lines, values):
+    """Rewrite .env with updated values, keeping original comments/order"""
+    out = []
+    seen = set()
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith('#') and '=' in stripped:
+            key = stripped.split('=', 1)[0].strip()
+            if key in values:
+                out.append(f"{key}={values[key]}")
+                seen.add(key)
+                continue
+        out.append(line)
+    for key, value in values.items():
+        if key not in seen:
+            out.append(f"{key}={value}")
+    env_path.write_text('\n'.join(out) + '\n', encoding='utf-8')
+
+
+@app.route('/api/config', methods=['GET'])
+def get_config():
+    """Report which providers/models are configured (never returns secrets)"""
+    return jsonify({
+        'claude_configured': bool(os.getenv('CLAUDE_API_KEY')),
+        'openai_configured': bool(os.getenv('OPENAI_API_KEY')),
+        'tts_available': bool(os.getenv('OPENAI_API_KEY')),
+        'claude_model': os.getenv('CLAUDE_MODEL') or 'claude-sonnet-4-5',
+        'openai_model': os.getenv('OPENAI_MODEL') or 'gpt-5-nano',
+        'tts_model': os.getenv('TTS_MODEL') or 'tts-1',
+        'voice': os.getenv('VOICE') or 'alloy',
+    })
+
+
+@app.route('/api/config', methods=['POST'])
+def set_config():
+    """Update API keys / models: persisted to .env and applied to this process"""
+    try:
+        data = request.get_json() or {}
+        env_path = PROJECT_ROOT / '.env'
+        lines, values = _read_env_file(env_path)
+
+        updated, cleared = [], []
+        for key in ENV_KEYS:
+            if key not in data:
+                continue
+            value = str(data.get(key) or '').strip()
+            if value:
+                values[key] = value
+                os.environ[key] = value
+                updated.append(key)
+            else:
+                values.pop(key, None)
+                os.environ.pop(key, None)
+                cleared.append(key)
+
+        _write_env_file(env_path, lines, values)
+
+        return jsonify({
+            'status': 'ok',
+            'updated': updated,
+            'cleared': cleared,
+            'claude_configured': bool(os.getenv('CLAUDE_API_KEY')),
+            'openai_configured': bool(os.getenv('OPENAI_API_KEY')),
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/generate', methods=['POST'])
 def generate_video():
     """Start video generation"""
@@ -82,19 +167,20 @@ def health_check():
 
 
 if __name__ == '__main__':
+    port = int(os.getenv('PORT', '5000'))
     print("=" * 80)
     print("Topic2Manim Server")
     print("=" * 80)
     print("Starting Flask server...")
-    print("Access the web interface at: http://localhost:5000")
+    print(f"Access the web interface at: http://localhost:{port}")
     print("=" * 80)
     print("\nNOTE: Auto-reload is disabled to prevent job state loss during video generation")
     print("      Restart the server manually if you make code changes.\n")
     
     app.run(
         host='0.0.0.0',
-        port=5000,
-        debug=True,
+        port=port,
+        debug=False,
         use_reloader=False,  # Disable auto-reload to prevent losing job state
         threaded=True
     )

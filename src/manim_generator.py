@@ -74,6 +74,8 @@ IMPORTANT TECHNICAL RESTRICTIONS:
 8. NEVER create empty Text or Paragraph objects (Text('') or Paragraph(''))
 9. NEVER use positioning methods (.move_to(), .align_to(), .next_to()) on empty Text/Paragraph objects
 10. If you need placeholder text, use actual text like Text("Placeholder") instead of Text('')
+11. LaTeX IS NOT AVAILABLE in this environment: NEVER use Tex(), MathTex(), TexMobject(), SingleStringMathTex() or any class that requires LaTeX
+12. For math formulas, use Text() with unicode symbols instead (examples: "x² + y² = z²", "√2 ≈ 1.41", "∑ i = 1 to n", "π ≈ 3.14", "∫ f(x) dx", "a/b")
 
 CRITICAL COLOR USAGE RULES:
 1. ONLY use these basic colors that are always available: WHITE, BLACK, RED, GREEN, BLUE, YELLOW, PURPLE, ORANGE, PINK, GRAY
@@ -330,6 +332,7 @@ IMPORTANT RULES:
 6. For custom colors, use hex codes: color="#FF5733"
 7. NEVER create empty Text or Paragraph objects
 8. Use only basic animations: Write, Create, FadeIn, FadeOut, Transform, ReplacementTransform
+9. LaTeX IS NOT AVAILABLE in this environment: NEVER use Tex(), MathTex() or any LaTeX-dependent class. If the error involves LaTeX or missing latex binary, replace those classes with Text() using unicode math symbols (e.g. "x²", "√", "∑", "π", "1/2")
 
 RESPONSE FORMAT (JSON):
 {{

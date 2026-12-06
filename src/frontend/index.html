@@ -39,6 +39,16 @@
             <nav class="nav">
                 <a href="#features" class="nav-link">Features</a>
                 <a href="https://github.com/mateolafalce/topic2manim" target="_blank" class="nav-link">GitHub</a>
+                <button type="button" id="settings-btn" class="nav-link settings-btn" title="API Settings">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path
+                            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                        </path>
+                    </svg>
+                    API Keys
+                </button>
             </nav>
         </div>
     </header>
@@ -285,6 +295,67 @@
             </div>
         </div>
     </footer>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>API Settings</h3>
+                <button type="button" id="settings-close" class="modal-close" title="Close">&times;</button>
+            </div>
+            <p class="modal-subtitle">
+                Add at least one LLM API key to enable video generation. Keys are stored in the
+                server's <code>.env</code> file and are never sent back to the browser.
+            </p>
+            <div class="modal-body">
+                <div class="settings-field">
+                    <label for="cfg-claude-key">
+                        Claude API Key
+                        <span id="badge-claude" class="config-badge"></span>
+                    </label>
+                    <input type="password" id="cfg-claude-key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="settings-field">
+                    <label for="cfg-openai-key">
+                        OpenAI API Key <span class="hint">(also enables TTS narration)</span>
+                        <span id="badge-openai" class="config-badge"></span>
+                    </label>
+                    <input type="password" id="cfg-openai-key" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="settings-row">
+                    <div class="settings-field">
+                        <label for="cfg-claude-model">Claude Model</label>
+                        <input type="text" id="cfg-claude-model" placeholder="claude-sonnet-4-5" autocomplete="off" spellcheck="false" />
+                    </div>
+                    <div class="settings-field">
+                        <label for="cfg-openai-model">OpenAI Model</label>
+                        <input type="text" id="cfg-openai-model" placeholder="gpt-5-nano" autocomplete="off" spellcheck="false" />
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-field">
+                        <label for="cfg-tts-model">TTS Model</label>
+                        <input type="text" id="cfg-tts-model" placeholder="tts-1" autocomplete="off" spellcheck="false" />
+                    </div>
+                    <div class="settings-field">
+                        <label for="cfg-voice">TTS Voice</label>
+                        <select id="cfg-voice">
+                            <option value="alloy">alloy</option>
+                            <option value="echo">echo</option>
+                            <option value="fable">fable</option>
+                            <option value="onyx">onyx</option>
+                            <option value="nova">nova</option>
+                            <option value="shimmer">shimmer</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span id="settings-status" class="settings-status"></span>
+                <button type="button" id="settings-save" class="btn-primary btn-small">Save Settings</button>
+            </div>
+        </div>
+    </div>
 
     <script src="/static/app.js"></script>
 </body>

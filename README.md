@@ -212,4 +212,38 @@ or
 docker compose up
 ```
 
+### Configure API Keys
+
+Add at least one key (`CLAUDE_API_KEY` or `OPENAI_API_KEY`) either:
+
+- by editing the `.env` file directly, or
+- from the web UI — click **API Keys** in the header and save them there
+  (persisted to `.env` and applied without a restart). OpenAI's key also
+  enables TTS narration.
+
+### Sandbox / Preview Deployment Notes
+
+This repository has been ported to run in a minimal sandboxed environment
+(Debian bookworm) where **apt is unreachable** and only GitHub, npm and PyPI
+are accessible. What was ported:
+
+- **`requirements.txt`** added (the Dockerfile referenced it but it was missing).
+- **ffmpeg / ffprobe** installed as static binaries via the npm packages
+  `@ffmpeg-installer/linux-x64` / `@ffprobe-installer/linux-x64` (symlinked to
+  `/usr/local/bin`).
+- **cairo / pango graphics stack** (libffi, pcre2, expat, glib, fribidi,
+  harfbuzz, pixman, cairo, pango, fontconfig, freetype, pkgconf) built from
+  source using public GitHub mirrors, since `pycairo` and `manimpango` publish
+  no Linux wheels. See `build-graphics-stack.sh` — it is fully reproducible.
+- **Python 3.11 headers** installed from the CPython v3.11.2 source (needed to
+  compile `pycairo`); no shared `libpython` is required on Linux.
+- **No LaTeX** in the sandbox → the Manim generation prompts now instruct the
+  LLM to render math with unicode symbols via `Text()` instead of `Tex()` /
+  `MathTex()` (rule also added to the code-fixing REPL prompt).
+- **`/api/config` endpoints** (GET/POST) + an "API Keys" settings modal in the
+  UI so keys can be configured from the browser without shell access. Keys are
+  stored in `.env` and applied to the running server immediately.
+- `setup.sh` reproduces the whole environment from a fresh sandbox:
+  `./setup.sh && .venv/bin/python src/main.py`
+
 

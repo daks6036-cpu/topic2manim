@@ -34,3 +34,5 @@ video-output.json
 # OS
 .DS_Store
 Thumbs.db
+# Sandbox build artifacts
+.smoketest/
