@@ -71,6 +71,9 @@ for f in "$SYSROOT"/lib/x86_64-linux-gnu/libffi*.so* "$SYSROOT"/lib/x86_64-linux
     [ -e "$f" ] && sudo cp -P "$f" /usr/lib/x86_64-linux-gnu/ || true
 done
 
+# The Flask backend spawns `manim` as a subprocess — make sure it is on PATH
+sudo ln -sf "$VENV/bin/manim" /usr/local/bin/manim
+
 echo "==> [6/6] .env"
 [ -f "$REPO/.env" ] || cp "$REPO/.env.example" "$REPO/.env"
 
