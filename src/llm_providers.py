@@ -119,6 +119,39 @@ class GeminiClient:
         self.base_url = base_url.rstrip('/')
 
 
+class ProviderNetworkError(Exception):
+    """The LLM API host could not be reached (DNS/firewall/egress blocked).
+
+    This is not retryable: the host is unreachable from this machine, so
+    retrying the same request will fail the same way. The message tells the
+    user which host is blocked and what to do about it.
+    """
+
+    def __init__(self, provider, host, cause):
+        self.provider = provider
+        self.host = host
+        super().__init__(
+            f"Cannot reach {host} ({PROVIDERS[provider]['label']}) from this "
+            f"environment — outbound connections to it are blocked. The app "
+            f"itself is fine; run it on a machine with normal internet access "
+            f"(e.g. `docker compose up` or `python src/main.py` locally) to "
+            f"use this provider. Original error: {cause}"
+        )
+
+
+def _wrap_network_error(provider, host, error):
+    """Convert SDK/network exceptions into a non-retryable ProviderNetworkError"""
+    import requests.exceptions as _rex
+    if isinstance(error, _rex.RequestException):
+        return ProviderNetworkError(provider, host, error.__class__.__name__)
+    # openai / anthropic SDK connection errors
+    name = error.__class__.__name__
+    if name in ('APIConnectionError', 'APIConnectError', 'ConnectError',
+                'ConnectTimeout', 'ReadTimeout', 'APITimeoutError'):
+        return ProviderNetworkError(provider, host, name)
+    return None
+
+
 def _provider_configured(pid):
     return bool(os.getenv(PROVIDERS[pid]['key_env']))
 
@@ -195,12 +228,18 @@ def call_llm(client, provider, model, system_prompt, user_prompt):
     max_output = cfg['max_output']
 
     if protocol == 'anthropic':
-        response = client.messages.create(
-            model=model,
-            max_tokens=max_output,
-            system=system_prompt,
-            messages=[{"role": "user", "content": user_prompt}],
-        )
+        try:
+            response = client.messages.create(
+                model=model,
+                max_tokens=max_output,
+                system=system_prompt,
+                messages=[{"role": "user", "content": user_prompt}],
+            )
+        except Exception as e:
+            wrapped = _wrap_network_error(provider, 'api.anthropic.com', e)
+            if wrapped:
+                raise wrapped
+            raise
         return response.content[0].text.strip()
 
     if protocol == 'gemini':
@@ -209,13 +248,17 @@ def call_llm(client, provider, model, system_prompt, user_prompt):
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {"maxOutputTokens": max_output},
         }
-        resp = requests.post(
-            f"{client.base_url}/models/{model}:generateContent",
-            headers={"x-goog-api-key": client.api_key,
-                     "Content-Type": "application/json"},
-            json=payload,
-            timeout=300,
-        )
+        try:
+            resp = requests.post(
+                f"{client.base_url}/models/{model}:generateContent",
+                headers={"x-goog-api-key": client.api_key,
+                         "Content-Type": "application/json"},
+                json=payload,
+                timeout=300,
+            )
+        except requests.exceptions.RequestException as e:
+            raise ProviderNetworkError(provider, 'generativelanguage.googleapis.com',
+                                       e.__class__.__name__)
         if resp.status_code != 200:
             raise Exception(
                 f"Gemini API error {resp.status_code}: {resp.text[:500]}"
@@ -229,14 +272,21 @@ def call_llm(client, provider, model, system_prompt, user_prompt):
         return text.strip()
 
     # openai protocol (OpenAI + Groq + OpenRouter + DeepSeek + Mistral + xAI)
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        max_completion_tokens=max_output,
-    )
+    host = (cfg['base_url'] or 'https://api.openai.com/v1').split('/')[2]
+    try:
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_completion_tokens=max_output,
+        )
+    except Exception as e:
+        wrapped = _wrap_network_error(provider, host, e)
+        if wrapped:
+            raise wrapped
+        raise
     if not response.choices:
         raise Exception("No choices in response")
     content = response.choices[0].message.content

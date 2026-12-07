@@ -3,7 +3,7 @@ import re
 import os
 import time
 from dotenv import load_dotenv
-from llm_providers import call_llm
+from llm_providers import call_llm, ProviderNetworkError
 
 # Load environment variables
 load_dotenv()
@@ -246,6 +246,12 @@ IMPORTANT:
                     print(f"[ERROR] Max retries reached for scene {index}. Giving up.")
                     return None
             
+        except ProviderNetworkError as e:
+            # Host unreachable (e.g. sandbox egress blocked) — retrying the
+            # same request cannot succeed. Surface the real cause.
+            print(f"[ERROR] {e}")
+            raise
+        
         except Exception as e:
             print(f"[ERROR] Error generating code for scene {index}: {e}")
             
@@ -350,6 +356,10 @@ Respond ONLY with valid JSON."""
         except json.JSONDecodeError as json_err:
             print(f"[REPL] Failed to parse fix response: {json_err}")
             continue
+        except ProviderNetworkError as e:
+            # Host unreachable — retrying cannot succeed. Surface the cause.
+            print(f"[REPL] {e}")
+            raise
         except Exception as e:
             print(f"[REPL] Error during fix attempt: {e}")
             continue

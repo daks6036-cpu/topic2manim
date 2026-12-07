@@ -3,7 +3,7 @@ import re
 import os
 import time
 from dotenv import load_dotenv
-from llm_providers import call_llm
+from llm_providers import call_llm, ProviderNetworkError
 
 # Load environment variables
 load_dotenv()
@@ -111,6 +111,12 @@ IMPORTANT: Respond ONLY with the JSON array, without any additional text before 
             
             return script_data
             
+        except ProviderNetworkError as e:
+            # Host unreachable (e.g. sandbox egress blocked) — retrying the
+            # same request cannot succeed. Surface the real cause.
+            print(f"[ERROR] {e}")
+            raise
+        
         except Exception as e:
             print(f"[ERROR] Error generating script: {e}")
             
