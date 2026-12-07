@@ -238,6 +238,17 @@ Google Gemini runs through its REST API (`generativelanguage.googleapis.com`).
 > `OPENAI_API_KEY` regardless of the LLM provider chosen. Without it, videos
 > are generated silently (all other providers work normally).
 
+### Demo Mode (offline)
+
+Sandboxed environments (cloud previews, CI) often block outbound connections
+to all LLM APIs. For those cases the app ships a **Demo provider** — select
+*"Demo (offline · no API key)"* in the provider dropdown. It generates a
+templated educational video locally (title card, key points, step-by-step,
+diagram, example, summary) with zero network access, so you can exercise the
+complete pipeline end-to-end: topic → script → Manim render → concat →
+final video. Content is generic and videos are silent; use a real provider
+for actual AI-generated lessons.
+
 ### Sandbox / Preview Deployment Notes
 
 This repository has been ported to run in a minimal sandboxed environment

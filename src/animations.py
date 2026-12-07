@@ -10,6 +10,17 @@ load_dotenv()
 
 def generate_script_json(client, topic_name, output_file="video-output.json", provider='openai', model='gpt-4o', max_retries=3):
     """Generates the JSON file with script and animations using the LLM with automatic retries"""
+
+    # Offline demo provider: build the script from local templates (no API)
+    if provider == 'demo':
+        from demo_provider import generate_demo_script
+        print(f"[DEMO] Generating template script for: {topic_name}")
+        script_data = generate_demo_script(topic_name)
+        with open(output_file, 'w', encoding='utf-8') as f:
+            json.dump(script_data, f, ensure_ascii=False, indent=2)
+        print(f"[OK] Demo script generated: {output_file} ({len(script_data)} scenes)")
+        return script_data
+
     prompt = f"""Develop an educational script for this topic: {topic_name}
 
 INSTRUCTIONS:

@@ -766,3 +766,9 @@ body {
     border-color: #6366f1;
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
 }
+
+.provider-note {
+    font-size: 12.5px;
+    color: #777;
+    line-height: 1.5;
+}

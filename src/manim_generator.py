@@ -10,7 +10,13 @@ load_dotenv()
 
 def generate_manim_code(client, text, animation, index, previous_context=None, provider='openai', model='gpt-4o', audio_duration=None, max_retries=3):
     """Generates Manim code using the LLM with previous scene context, audio duration, and automatic retries"""
-    
+
+    # Offline demo provider: render scenes from local templates (no API)
+    if provider == 'demo':
+        from demo_provider import generate_demo_manim_code
+        print(f"[DEMO] Generating template Manim code for scene {index}")
+        return generate_demo_manim_code(text, animation, index, audio_duration)
+
     # Build context section if it exists
     context_section = ""
     if previous_context:
@@ -290,6 +296,12 @@ def fix_manim_code(client, original_code, error_message, class_name, provider='o
     
     for attempt in range(max_fix_attempts):
         print(f"\n[REPL] Fixing code... (Attempt {attempt + 1}/{max_fix_attempts})")
+
+        # Offline demo provider has no LLM to fix code — the templates are
+        # pre-tested, so a failure here simply means the scene is skipped.
+        if provider == 'demo':
+            print("[DEMO] Template scenes are pre-tested; skipping LLM fix")
+            return None
         
         fix_prompt = f"""The following Manim code failed to compile with an error. Please fix the code.
 

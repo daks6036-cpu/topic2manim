@@ -247,6 +247,21 @@ function setBadge(el, configured) {
 function renderProviderRow(pid, meta) {
     const row = document.createElement('div');
     row.className = 'provider-row';
+    if (!meta.key_env) {
+        // Providers that need no key (offline demo)
+        row.innerHTML = `
+            <div class="provider-head">
+                <span class="provider-name">${meta.label}</span>
+                <span class="config-badge ok">no key needed</span>
+            </div>
+            <div class="provider-note">
+                Built-in template scenes rendered locally — works fully offline,
+                useful in sandboxes where LLM APIs are unreachable. Videos are
+                silent and content is generic.
+            </div>
+        `;
+        return row;
+    }
     row.innerHTML = `
         <div class="provider-head">
             <span class="provider-name">${meta.label}</span>

@@ -100,13 +100,27 @@ PROVIDERS = {
         'base_url': 'https://api.x.ai/v1',
         'max_output': 8000,
     },
+    # Offline template-based demo: no network, no API key. Generates a
+    # templated educational video so the full pipeline can be tried in
+    # environments where all LLM API hosts are unreachable (e.g. this preview).
+    'demo': {
+        'label': 'Demo (offline · no API key)',
+        'protocol': 'demo',
+        'key_env': None,
+        'model_env': None,
+        'default_model': 'builtin-templates',
+        'base_url': None,
+        'max_output': 0,
+    },
 }
 
-# Priority used when llm_provider == 'auto' (first configured provider wins)
-AUTO_PRIORITY = ['claude', 'openai', 'gemini', 'groq', 'openrouter', 'deepseek', 'mistral', 'xai']
+# Priority used when llm_provider == 'auto' (first configured provider wins).
+# 'demo' comes last: it always "configures", so it must never shadow a real
+# provider's key — it is only picked when nothing else is set.
+AUTO_PRIORITY = ['claude', 'openai', 'gemini', 'groq', 'openrouter', 'deepseek', 'mistral', 'xai', 'demo']
 
-KEY_ENVS = {cfg['key_env'] for cfg in PROVIDERS.values()}
-MODEL_ENVS = {cfg['model_env'] for cfg in PROVIDERS.values()}
+KEY_ENVS = {cfg['key_env'] for cfg in PROVIDERS.values() if cfg['key_env']}
+MODEL_ENVS = {cfg['model_env'] for cfg in PROVIDERS.values() if cfg['model_env']}
 TTS_ENVS = {'TTS_MODEL', 'VOICE'}  # empty value clears the override
 
 
@@ -153,11 +167,16 @@ def _wrap_network_error(provider, host, error):
 
 
 def _provider_configured(pid):
-    return bool(os.getenv(PROVIDERS[pid]['key_env']))
+    cfg = PROVIDERS[pid]
+    if cfg['key_env'] is None:
+        return True  # demo provider needs no key
+    return bool(os.getenv(cfg['key_env']))
 
 
 def _build_client(pid):
     cfg = PROVIDERS[pid]
+    if cfg['protocol'] == 'demo':
+        return None  # handled by demo_provider.py at the call sites
     api_key = os.getenv(cfg['key_env'])
     if cfg['protocol'] == 'anthropic':
         import anthropic
@@ -192,7 +211,7 @@ def setup_llm_client(provider_preference='auto'):
                 f"or your .env file to use {cfg['label']}"
             )
         cfg = PROVIDERS[preference]
-        model = os.getenv(cfg['model_env']) or cfg['default_model']
+        model = (os.getenv(cfg['model_env']) if cfg['model_env'] else None) or cfg['default_model']
         return {
             'client': _build_client(preference),
             'provider': preference,
@@ -203,7 +222,7 @@ def setup_llm_client(provider_preference='auto'):
     for pid in AUTO_PRIORITY:
         if _provider_configured(pid):
             cfg = PROVIDERS[pid]
-            model = os.getenv(cfg['model_env']) or cfg['default_model']
+            model = (os.getenv(cfg['model_env']) if cfg['model_env'] else None) or cfg['default_model']
             return {
                 'client': _build_client(pid),
                 'provider': pid,
@@ -226,6 +245,12 @@ def call_llm(client, provider, model, system_prompt, user_prompt):
     cfg = PROVIDERS[provider]
     protocol = cfg['protocol']
     max_output = cfg['max_output']
+
+    if protocol == 'demo':
+        raise ValueError(
+            "The demo provider generates content locally — the workflow "
+            "handles it before reaching call_llm()"
+        )
 
     if protocol == 'anthropic':
         try:
