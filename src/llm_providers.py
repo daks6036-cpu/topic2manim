@@ -332,7 +332,7 @@ def get_config_state():
             'model_env': cfg['model_env'],
             'default_model': cfg['default_model'],
             'configured': _provider_configured(pid),
-            'model': os.getenv(cfg['model_env']) or cfg['default_model'],
+            'model': (os.getenv(cfg['model_env']) if cfg['model_env'] else None) or cfg['default_model'],
         }
     return {
         'providers': providers,
